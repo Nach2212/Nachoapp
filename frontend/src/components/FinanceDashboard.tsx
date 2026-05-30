@@ -202,36 +202,41 @@ export default function FinanceDashboard() {
           </div>
         </div>
 
-        {/* Credentials Form */}
-        <form onSubmit={handleSaveConfig} className="space-y-3.5 mb-5">
-          <div>
-            <label className="block text-[10px] uppercase text-slate-400 font-bold mb-1 tracking-wider">Google Client ID</label>
-            <input
-              type="text"
-              value={clientIdInput}
-              onChange={(e) => setClientIdInput(e.target.value)}
-              placeholder="Ej: 123456-abc.apps.googleusercontent.com"
-              className="w-full text-xs border border-slate-200 rounded p-2 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-          <div>
-            <label className="block text-[10px] uppercase text-slate-400 font-bold mb-1 tracking-wider">Google Client Secret</label>
-            <input
-              type="password"
-              value={clientSecretInput}
-              onChange={(e) => setClientSecretInput(e.target.value)}
-              placeholder="••••••••••••••••••••••••"
-              className="w-full text-xs border border-slate-200 rounded p-2 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={savingConfig}
-            className="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold font-cyber py-2 rounded transition btn-elastic uppercase tracking-wider"
-          >
-            {savingConfig ? 'Guardando...' : 'Guardar Credenciales'}
-          </button>
-        </form>
+        {/* Collapsible Credentials Form */}
+        <details className="mb-5 border border-slate-200 rounded overflow-hidden">
+          <summary className="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 p-2 cursor-pointer select-none hover:bg-slate-200 transition">
+            ⚙️ Configuración API de Google (Avanzado)
+          </summary>
+          <form onSubmit={handleSaveConfig} className="p-3 space-y-3 bg-white border-t border-slate-200">
+            <div>
+              <label className="block text-[9px] uppercase text-slate-400 font-bold mb-1 tracking-wider">Google Client ID</label>
+              <input
+                type="text"
+                value={clientIdInput}
+                onChange={(e) => setClientIdInput(e.target.value)}
+                placeholder="Ej: 123456-abc.apps.googleusercontent.com"
+                className="w-full text-xs border border-slate-200 rounded p-1.5 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[9px] uppercase text-slate-400 font-bold mb-1 tracking-wider">Google Client Secret</label>
+              <input
+                type="password"
+                value={clientSecretInput}
+                onChange={(e) => setClientSecretInput(e.target.value)}
+                placeholder="••••••••••••••••••••••••"
+                className="w-full text-xs border border-slate-200 rounded p-1.5 focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingConfig}
+              className="w-full bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold py-1.5 rounded transition uppercase tracking-wider"
+            >
+              {savingConfig ? 'Guardando...' : 'Guardar Credenciales'}
+            </button>
+          </form>
+        </details>
 
         <div className="space-y-2">
           {status.isConfigured && !status.isAuthorized && (

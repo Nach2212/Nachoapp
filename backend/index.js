@@ -262,14 +262,14 @@ app.get('/api/gmail/status', async (req, res) => {
     const config = await getAppConfig();
     const client = await getOAuth2Client();
     
-    const isConfigured = !!(config.gmailClientId && config.gmailClientSecret);
+    const isConfigured = !!((config.gmailClientId && config.gmailClientSecret) || (process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET));
     const isAuthorized = !!(client && client.credentials?.refresh_token);
 
     res.json({
       isConfigured,
       isAuthorized,
-      clientId: config.gmailClientId || '',
-      hasClientSecret: !!config.gmailClientSecret,
+      clientId: process.env.GMAIL_CLIENT_ID || config.gmailClientId || '',
+      hasClientSecret: !!(process.env.GMAIL_CLIENT_SECRET || config.gmailClientSecret),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
