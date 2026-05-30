@@ -1,17 +1,65 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CreditCard, Target, Heart } from 'lucide-react';
 import FinanceDashboard from './components/FinanceDashboard';
 import GoalsManager from './components/GoalsManager';
 import HealthTracker from './components/HealthTracker';
 import PepTalkAssistant from './components/PepTalkAssistant';
+import { Onboarding } from './components/Onboarding';
 
 type Tab = 'finance' | 'goals' | 'health';
 
+interface Profile {
+  availableMoney: number;
+  savedMoney: number;
+  isOnboarded: boolean;
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('finance');
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+
+  const BACKEND_URL = import.meta.env.VITE_API_URL || (window.location.port ? `${window.location.protocol}//${window.location.hostname}:3001` : 'https://nachoapp-backend.onrender.com');
+  const API_URL = BACKEND_URL + '/api';
+
+  useEffect(() => {
+    fetchProfile();
+    window.addEventListener('profile-updated', fetchProfile);
+    return () => window.removeEventListener('profile-updated', fetchProfile);
+  }, []);
+
+  const fetchProfile = async () => {
+    try {
+      const res = await fetch(`${API_URL}/profile`);
+      if (res.ok) {
+        const data = await res.json();
+        setProfile(data);
+      }
+    } catch (err) {
+      console.error('Failed to load profile:', err);
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  const formatCLP = (val: number) => {
+    return new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      maximumFractionDigits: 0
+    }).format(val);
+  };
 
   return (
     <div className="min-h-screen bg-[#f8fafc] bg-grid-pattern text-slate-800 flex flex-col relative">
+      {/* Onboarding blocker */}
+      {!loadingProfile && profile && !profile.isOnboarded && (
+        <Onboarding 
+          apiUrl={API_URL} 
+          onComplete={(newProfile) => setProfile(newProfile)} 
+        />
+      )}
+
       {/* Top Header */}
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur-md sticky top-0 z-30 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -30,6 +78,21 @@ export default function App() {
               </p>
             </div>
           </div>
+
+          {/* KPI Balances */}
+          {profile && profile.isOnboarded && (
+            <div className="flex gap-4 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs">
+              <div className="text-right">
+                <span className="text-[8px] text-slate-400 font-bold block uppercase tracking-wider">Disponible</span>
+                <span className="font-semibold text-slate-700 text-xs font-mono">{formatCLP(profile.availableMoney)}</span>
+              </div>
+              <div className="border-l border-slate-200"></div>
+              <div className="text-right">
+                <span className="text-[8px] text-slate-400 font-bold block uppercase tracking-wider">Ahorrado</span>
+                <span className="font-semibold text-emerald-600 text-xs font-mono">{formatCLP(profile.savedMoney)}</span>
+              </div>
+            </div>
+          )}
 
           {/* Quick status message */}
           <div className="hidden md:flex items-center gap-4 text-xs font-mono text-slate-500">

@@ -79,11 +79,24 @@ public class NachoAppWidgetProvider extends AppWidgetProvider {
         new Thread(new Runnable() {
             @Override
             public void run() {
+                double availableMoney = 0;
+                double savedMoney = 0;
                 String weightStr = "Sin datos";
-                String savingsStr = "Sin datos";
                 
                 try {
-                    // 1. Fetch Weight Data
+                    // 1. Fetch Profile Data
+                    String profileJson = makeHttpGetRequest(BACKEND_URL + "/profile");
+                    if (profileJson != null) {
+                        JSONObject profileObj = new JSONObject(profileJson);
+                        availableMoney = profileObj.optDouble("availableMoney", 0);
+                        savedMoney = profileObj.optDouble("savedMoney", 0);
+                    }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+
+                try {
+                    // 2. Fetch Weight Data
                     String weightsJson = makeHttpGetRequest(BACKEND_URL + "/weights");
                     if (weightsJson != null) {
                         JSONArray weightsArr = new JSONArray(weightsJson);
@@ -97,40 +110,55 @@ public class NachoAppWidgetProvider extends AppWidgetProvider {
                     weightStr = "Error";
                 }
 
-                try {
-                    // 2. Fetch Goals Data
-                    String goalsJson = makeHttpGetRequest(BACKEND_URL + "/goals");
-                    if (goalsJson != null) {
-                        JSONArray goalsArr = new JSONArray(goalsJson);
-                        JSONObject firstFinancialGoal = null;
-                        for (int i = 0; i < goalsArr.length(); i++) {
-                            JSONObject goal = goalsArr.getJSONObject(i);
-                            if ("financial".equals(goal.getString("type"))) {
-                                firstFinancialGoal = goal;
-                                break;
-                            }
-                        }
-                        if (firstFinancialGoal != null) {
-                            double current = firstFinancialGoal.getDouble("currentAmount");
-                            double target = firstFinancialGoal.getDouble("targetAmount");
-                            savingsStr = formatCLP(current) + " / " + formatCLP(target);
-                        }
-                    }
-                } catch (Exception e) {
-                    savingsStr = "Error";
-                }
-
+                final double finalAvailableMoney = availableMoney;
+                final double finalSavedMoney = savedMoney;
                 final String finalWeight = weightStr;
-                final String finalSavings = savingsStr;
 
                 // Update UI on main UI Thread
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override
                     public void run() {
+                        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+                        
+                        String title = "NachoApp // Core";
+                        String label1 = "Saldo actual: ";
+                        String val1 = formatCLP(finalAvailableMoney);
+                        String label2 = "Meta Ahorro: ";
+                        String val2 = formatCLP(finalSavedMoney);
+                        String statusText = "Modo Cloud activo";
+
+                        if (hour >= 6 && hour < 12) {
+                            title = "¡Buenos días, Nacho! 🌅";
+                            label1 = "Saldo actual: ";
+                            val1 = formatCLP(finalAvailableMoney);
+                            label2 = "Último Peso: ";
+                            val2 = finalWeight;
+                            statusText = "Revisión matutina activa";
+                        } else if (hour >= 12 && hour < 20) {
+                            title = "¡Buenas tardes! ⚡";
+                            label1 = "Dinero ahorrado: ";
+                            val1 = formatCLP(finalSavedMoney);
+                            label2 = "Saldo disponible: ";
+                            val2 = formatCLP(finalAvailableMoney);
+                            statusText = "Sigue progresando";
+                        } else {
+                            title = "¡Check financiero! 🌙";
+                            label1 = "Saldo actual: ";
+                            val1 = formatCLP(finalAvailableMoney);
+                            label2 = "Reporte de Hoy: ";
+                            val2 = "Pendiente";
+                            statusText = "Sube tu pantallazo de hoy";
+                        }
+
                         for (int appWidgetId : appWidgetIds) {
                             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.nacho_widget_layout);
-                            views.setTextViewText(R.id.widget_weight_text, finalWeight);
-                            views.setTextViewText(R.id.widget_savings_text, finalSavings);
+                            
+                            views.setTextViewText(R.id.widget_title, title);
+                            views.setTextViewText(R.id.widget_label_1, label1);
+                            views.setTextViewText(R.id.widget_weight_text, val1);
+                            views.setTextViewText(R.id.widget_label_2, label2);
+                            views.setTextViewText(R.id.widget_savings_text, val2);
+                            views.setTextViewText(R.id.widget_status, statusText);
                             
                             // Re-bind PendingIntent to make sure button keeps working
                             Intent intent = new Intent(context, NachoAppWidgetProvider.class);

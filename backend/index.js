@@ -7,15 +7,9 @@ import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 
 import { 
-  getAuthUrl, 
-  handleAuthCallback, 
-  syncGmailEmails, 
-  getOAuth2Client 
-} from './services/gmail.js';
-
-import { 
   suggestActionPlan, 
-  generatePepTalk 
+  generatePepTalk,
+  parseTransactionScreenshot
 } from './services/gemini.js';
 
 import {
@@ -27,8 +21,11 @@ import {
   saveWeight,
   deleteWeight,
   getTransactions,
+  saveTransactions,
   getAppConfig,
-  saveAppConfig
+  saveAppConfig,
+  getProfile,
+  saveProfile
 } from './services/db.js';
 
 // Load environment variables
@@ -242,89 +239,100 @@ app.get('/api/transactions', async (req, res) => {
   }
 });
 
-// POST /api/gmail/config (Update OAuth client details)
-app.post('/api/gmail/config', async (req, res) => {
+const uploadMemory = multer({ storage: multer.memoryStorage() });
+
+// GET /api/profile
+app.get('/api/profile', async (req, res) => {
   try {
-    const { clientId, clientSecret } = req.body;
-    await saveAppConfig({
-      gmailClientId: clientId,
-      gmailClientSecret: clientSecret
-    });
-    res.json({ success: true, message: 'Gmail OAuth config updated' });
+    const profile = await getProfile();
+    res.json(profile);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// GET /api/gmail/status
-app.get('/api/gmail/status', async (req, res) => {
+// POST /api/profile
+app.post('/api/profile', async (req, res) => {
   try {
-    const config = await getAppConfig();
-    const client = await getOAuth2Client();
-    
-    const isConfigured = !!((config.gmailClientId && config.gmailClientSecret) || (process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET));
-    const isAuthorized = !!(client && client.credentials?.refresh_token);
-
-    res.json({
-      isConfigured,
-      isAuthorized,
-      clientId: process.env.GMAIL_CLIENT_ID || config.gmailClientId || '',
-      hasClientSecret: !!(process.env.GMAIL_CLIENT_SECRET || config.gmailClientSecret),
-    });
+    const { availableMoney, savedMoney, isOnboarded } = req.body;
+    const profile = {
+      availableMoney: Number(availableMoney) || 0,
+      savedMoney: Number(savedMoney) || 0,
+      isOnboarded: isOnboarded !== undefined ? isOnboarded : true
+    };
+    await saveProfile(profile);
+    res.json(profile);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// GET /api/gmail/auth-url (Generate Google OAuth Link)
-app.get('/api/gmail/auth-url', async (req, res) => {
+// POST /api/finance/upload-screenshot
+app.post('/api/finance/upload-screenshot', uploadMemory.single('screenshot'), async (req, res) => {
   try {
-    const url = await getAuthUrl();
-    res.json({ url });
+    if (!req.file) {
+      return res.status(400).json({ error: 'No screenshot file uploaded' });
+    }
+    const parsed = await parseTransactionScreenshot(req.file.buffer, req.file.mimetype);
+    res.json(parsed);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// GET /api/gmail/callback (Redirect endpoint for OAuth2 authorization)
-app.get('/api/gmail/callback', async (req, res) => {
-  const { code } = req.query;
-  if (!code) {
-    return res.status(400).send('Missing authorization code');
-  }
-
+// POST /api/transactions
+app.post('/api/transactions', async (req, res) => {
   try {
-    await handleAuthCallback(code);
-    res.send(`
-      <html>
-        <body style="background:#f8fafc;color:#4f46e5;font-family:sans-serif;text-align:center;padding-top:50px;">
-          <h2>¡Autorización Exitosa!</h2>
-          <p style="color:#334155;">Ya puedes cerrar esta pestaña y regresar al panel de NachoApp.</p>
-          <script>
-            setTimeout(() => { window.close(); }, 2500);
-          </script>
-        </body>
-      </html>
-    `);
-  } catch (err) {
-    res.status(500).send('OAuth Error: ' + err.message);
-  }
-});
-
-// POST /api/gmail/sync (Scrape recent emails & parsed income/expenses)
-app.post('/api/gmail/sync', async (req, res) => {
-  try {
-    const client = await getOAuth2Client();
-    if (!client || !client.credentials?.refresh_token) {
-      return res.status(400).json({ error: 'Gmail not authorized. Please configure and authorize first.' });
+    const { amount, concept, category, date } = req.body;
+    if (amount === undefined || !concept) {
+      return res.status(400).json({ error: 'Amount and concept are required' });
     }
 
-    const newTransactions = await syncGmailEmails();
-    res.json({
-      success: true,
-      count: newTransactions.length,
-      transactions: newTransactions
-    });
+    const tx = {
+      id: `t-${uuidv4()}`,
+      emailId: `manual-${uuidv4()}`,
+      amount: Number(amount),
+      date: date || new Date().toISOString(),
+      concept,
+      sender: category || 'Otros' // store category inside sender to keep DB compatibility
+    };
+
+    await saveTransactions([tx]);
+
+    // Update Profile Balance
+    const profile = await getProfile();
+    profile.availableMoney += tx.amount;
+
+    // Check if it matches a financial goal
+    const goals = await getGoals();
+    for (const goal of goals) {
+      if (goal.type === 'financial') {
+        const titleKeywords = goal.title.toLowerCase().split(' ');
+        const conceptLower = tx.concept.toLowerCase();
+        const categoryLower = (category || '').toLowerCase();
+        
+        const isMatched = titleKeywords.some(keyword => keyword.length > 3 && (conceptLower.includes(keyword) || categoryLower.includes(keyword)));
+        
+        if (isMatched) {
+          // If transaction amount is negative (spending cash to feed saving goal)
+          let fundingChange = -tx.amount;
+          if (tx.amount > 0) {
+            fundingChange = -tx.amount;
+          }
+          
+          const newAmount = Math.max(0, Math.min(goal.targetAmount, goal.currentAmount + fundingChange));
+          const diff = newAmount - goal.currentAmount;
+          if (diff !== 0) {
+            await updateGoal(goal.id, { currentAmount: newAmount });
+            profile.savedMoney += diff;
+          }
+        }
+      }
+    }
+
+    await saveProfile(profile);
+
+    res.status(201).json({ success: true, transaction: tx, profile });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

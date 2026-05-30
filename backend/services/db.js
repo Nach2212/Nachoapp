@@ -314,3 +314,32 @@ export async function saveAppConfig(fields) {
     writeJsonDB(db);
   }
 }
+
+export async function getProfile() {
+  if (isProduction) {
+    const res = await pgPool.query("SELECT value FROM config WHERE key = 'profile_data'");
+    if (res.rows.length > 0) {
+      return JSON.parse(res.rows[0].value);
+    }
+    return { availableMoney: 0, savedMoney: 0, isOnboarded: false };
+  } else {
+    const db = readJsonDB();
+    return db.profile || { availableMoney: 0, savedMoney: 0, isOnboarded: false };
+  }
+}
+
+export async function saveProfile(profile) {
+  if (isProduction) {
+    await pgPool.query(
+      `INSERT INTO config (key, value) VALUES ($1, $2) 
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      ['profile_data', JSON.stringify(profile)]
+    );
+    return profile;
+  } else {
+    const db = readJsonDB();
+    db.profile = profile;
+    writeJsonDB(db);
+    return profile;
+  }
+}
