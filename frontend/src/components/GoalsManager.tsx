@@ -34,7 +34,7 @@ export default function GoalsManager() {
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
   const [editingAmount, setEditingAmount] = useState('');
 
-  const BACKEND_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:3001`;
+  const BACKEND_URL = import.meta.env.VITE_API_URL || (window.location.port ? `${window.location.protocol}//${window.location.hostname}:3001` : 'https://nachoapp-backend.onrender.com');
   const API_URL = BACKEND_URL + '/api';
 
   useEffect(() => {

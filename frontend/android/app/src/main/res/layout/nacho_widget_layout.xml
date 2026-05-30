@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<relativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="12dp"
+    android:background="@drawable/widget_background">
+
+    <textView
+        android:id="@+id/widget_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="NACHOAPP // CORE"
+        android:textStyle="bold"
+        android:textSize="11sp"
+        android:textColor="#4f46e5"
+        android:layout_alignParentTop="true"
+        android:layout_alignParentLeft="true" />
+
+    <linearLayout
+        android:id="@+id/widget_content_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_below="@id/widget_title"
+        android:layout_marginTop="8dp">
+
+        <!-- Weight Row -->
+        <linearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="4dp">
+            <textView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Último Peso: "
+                android:textStyle="bold"
+                android:textSize="12sp"
+                android:textColor="#334155" />
+            <textView
+                android:id="@+id/widget_weight_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cargando..."
+                android:textSize="12sp"
+                android:textColor="#0f172a" />
+        </linearLayout>
+
+        <!-- Savings Row -->
+        <linearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <textView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Meta Ahorro: "
+                android:textStyle="bold"
+                android:textSize="12sp"
+                android:textColor="#334155" />
+            <textView
+                android:id="@+id/widget_savings_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cargando..."
+                android:textSize="12sp"
+                android:textColor="#0f172a" />
+        </linearLayout>
+
+    </linearLayout>
+
+    <!-- Bottom Status and Action Button -->
+    <linearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_alignParentBottom="true"
+        android:gravity="center_vertical"
+        android:layout_below="@id/widget_content_layout"
+        android:layout_marginTop="8dp">
+
+        <textView
+            android:id="@+id/widget_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Modo Cloud activo"
+            android:textSize="9sp"
+            android:textColor="#94a3b8" />
+
+        <button
+            android:id="@+id/widget_refresh_button"
+            android:layout_width="60dp"
+            android:layout_height="26dp"
+            android:text="Sync"
+            android:textSize="9sp"
+            android:background="#f1f5f9"
+            android:textColor="#4f46e5" />
+    </linearLayout>
+
+</relativeLayout>

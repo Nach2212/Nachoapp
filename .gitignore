@@ -23,3 +23,8 @@ backend/uploads/*
 *.njsproj
 *.sln
 *.sw?
+
+# Built binaries
+*.apk
+NachoApp.apk
+
